@@ -346,10 +346,10 @@ ${ui.rm===0?'':`<ol class="mt-2 space-y-2 overflow-y-auto" style="max-height:150
 function bmUI(){const e=document.getElementById('bmui');if(!e)return;const l=ui.sel&&L(ui.sel),T=['Low','Medium','Peak'];
  e.innerHTML=`<div style="pointer-events:auto;position:absolute;top:10px;left:50%;transform:translateX(-50%)">${fc()}</div>`+(l?`<div class="card p-4 absolute left-3 right-3 bottom-3 overflow-y-auto" style="pointer-events:auto;max-height:72%"><div class="flex justify-between items-start"><div><b class="text-base">${l.name}</b><div class="text-xs mut">${Math.round(ld(l))}% full · ${fr(l)} bays free · ${T[TR(l)]} load</div></div><div class="font-extrabold" style="color:${TC(l)}">${fmt(P(l))}/hr</div></div>${ui.rt&&ui.rt.id===l.id?rm(l):`<div class="grid grid-cols-2 gap-2 mt-3"><button data-a="route" data-id="${l.id}" class="btn ghost">Route</button><button data-a="bmgo" data-id="${l.id}" class="btn">Choose a bay</button></div>`}</div>`:'')}
 function anpr(){const s=ui.scan,c=s&&s.ok?'free':'occ';return `<div class="card p-3 mb-3"><div class="font-bold text-sm mb-2">ANPR camera</div><div class="rounded-xl h-24 grid place-items-center mb-2" style="background:#0a0f1c">${s?plateTag(s.plate):'<span class="mut text-xs">Waiting for vehicle…</span>'}</div>${s&&!s.busy?`<div class="rounded-xl p-2 text-sm font-bold mb-2" style="background:color-mix(in srgb,var(--${c}) 15%,var(--card));color:var(--${c})">${s.ok?'✓ Valid booking · Bay '+s.bay+' · barrier opens':'✕ No booking · fine '+fmt(440000)+' issued'}</div>`:s?'<div class="text-xs mut mb-2">Scanning…</div>':''}<input data-k="scanp" value="${ui.f.scanp||''}" placeholder="01 A 777 AA" class="inp mb-2"><div class="flex gap-2 overflow-x-auto"><button data-a="scan" class="pill on">Scan typed plate</button><button data-a="scanb" class="pill">Scan booked car</button><button data-a="scanr" class="pill">Random car</button></div>${S.fines.slice(0,4).map(f=>`<div class="flex justify-between text-xs mut mt-2"><span>${f.plate}</span><span>${f.at} · ${fmt(440000)}</span></div>`).join('')}</div>`}
-function doScan(p){p=(p||'').trim().toUpperCase();if(!p)return;ui.scan={plate:p,busy:1};render();setTimeout(()=>{const b=S.booking,ok=b&&b.plate.replace(/\s/g,'').toUpperCase()===p.replace(/\s/g,'');ui.scan={plate:p,ok:!!ok,bay:ok?b.spot:''};if(!ok)S.fines.unshift({plate:p,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});save();render()},700)}
+function doScan(p){p=(p||'').trim().toUpperCase();if(!p)return;ui.scan={plate:p,busy:1};render();setTimeout(()=>{const b=S.booking,ok=b&&b.plate.replace(/\s/g,'').toUpperCase()===p.replace(/\s/g,'');ui.scan={plate:p,ok:!!ok,bay:ok?b.spot:''};if(!ok)S.fines.unshift({plate:p,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});save();if(typeof sbLogAnpr==='function')sbLogAnpr(ui.opLoc,p,ok?'ALLOWED':'DENIED');render()},700)}
 const BR={Payme:['#10C4B8','#06707A'],Click:['#2196F3','#0B3C8C'],'Uzum Bank':['#8B5CF6','#4C1D95']},CARD='9860176619784802',CARDNO={Payme:'9860 1766 •••• 4802',Click:'9860 1766 •••• 4802','Uzum Bank':'9860 1766 •••• 4802'};
 function openPA(){paUI();setTimeout(()=>{if(ui.pa&&ui.pa.step==='redir'){ui.pa.step='main';paUI();startType()}},900)}
-function payDone(){const s=ui.sheet,l=L(ui.loc);if(!s)return;const tot=price(l,s.d,s.mt);if(S.spots[l.id][s.spot]!=='f'){ui.sheet=null;toast('Bay just taken. Pick another');return}const c=S.cars[s.car];S.spots[l.id][s.spot]='b';S.revenue+=tot;S.booking={id:Math.random().toString(36).slice(2,8).toUpperCase(),loc:l.id,spot:s.spot,d:s.d,plate:c.plate,model:c.model,pm:s.pm,price:tot,end:Date.now()+s.d*3600000,status:'reserved',rate:P(l),mt:s.mt};save();ui.sheet=null;ui.loc=null;ui.tab='pass';ui.mode='driver'}
+function payDone(){const s=ui.sheet,l=L(ui.loc);if(!s)return;const tot=price(l,s.d,s.mt);if(S.spots[l.id][s.spot]!=='f'){ui.sheet=null;toast('Bay just taken. Pick another');return}const c=S.cars[s.car];S.spots[l.id][s.spot]='b';S.revenue+=tot;S.booking={id:Math.random().toString(36).slice(2,8).toUpperCase(),loc:l.id,spot:s.spot,d:s.d,plate:c.plate,model:c.model,pm:s.pm,price:tot,end:Date.now()+s.d*3600000,status:'reserved',rate:P(l),mt:s.mt};save();if(typeof sbSetSpot==='function')sbSetSpot(l.id,s.spot,'b');if(typeof sbSaveBooking==='function')sbSaveBooking(S.booking);ui.sheet=null;ui.loc=null;ui.tab='pass';ui.mode='driver'}
 let PT;const cc=()=>S.cards[S.cs]||S.cards[0],tsOf=()=>{const c=cc();return c.full?c.full.replace(/(\d{4})(?=\d)/g,'$1 '):c.mask},fmtCard=n=>{const s=tsOf();return s.slice(0,n)+(n<s.length?'|':'')};
 function startType(){const p=ui.pa;if(!p)return;clearInterval(PT);p.n=0;p.cardOk=0;const e=()=>document.getElementById('cn');if(e())e().textContent='|';
  PT=setInterval(()=>{if(ui.pa!==p||p.step!=='main'){clearInterval(PT);return}p.n++;if(e())e().textContent=fmtCard(p.n);if(p.n>=tsOf().length){clearInterval(PT);setTimeout(()=>{if(ui.pa===p){p.cardOk=1;paUI()}},600)}},70)}
@@ -403,9 +403,9 @@ function H0(e){const t=e.target.closest('[data-a]');if(!t)return;const a=t.datas
   if(s.pm!=='wallet'){ui.pa={app:s.pm,mode:'pay',amt:tot,step:'redir'};openPA();return}
   s.busy=true;render();setTimeout(()=>{if(S.spots[l.id][s.spot]!=='f'){ui.sheet=null;toast('Bay just taken. Pick another');render();return}const c=S.cars[s.car];
    S.spots[l.id][s.spot]='b';if(s.pm==='wallet')S.wallet-=tot;S.revenue+=tot;S.booking={id:Math.random().toString(36).slice(2,8).toUpperCase(),loc:l.id,spot:s.spot,d:s.d,plate:c.plate,model:c.model,pm:s.pm,price:tot,end:Date.now()+s.d*3600000,status:'reserved',rate:P(l),mt:s.mt};
-   save();ui.sheet=null;ui.loc=null;ui.tab='pass';toast('Payment successful');render()},1200);return}
+   save();if(typeof sbSetSpot==='function')sbSetSpot(l.id,s.spot,'b');if(typeof sbSaveBooking==='function')sbSaveBooking(S.booking);ui.sheet=null;ui.loc=null;ui.tab='pass';toast('Payment successful');render()},1200);return}
  else if(a==='entry'){S.booking.status='parked';save();toast('Barrier opened. Welcome!')}
- else if(a==='exit'){const b=S.booking;S.spots[b.loc][b.spot]='f';S.hist.unshift({loc:L(b.loc).name,spot:b.spot,plate:b.plate,price:b.price,date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'})});S.booking=null;save();toast('Session finished. Bay released')}
+ else if(a==='exit'){const b=S.booking;S.spots[b.loc][b.spot]='f';S.hist.unshift({loc:L(b.loc).name,spot:b.spot,plate:b.plate,price:b.price,date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'})});S.booking=null;save();if(typeof sbSetSpot==='function')sbSetSpot(b.loc,b.spot,'f');toast('Session finished. Bay released')}
  else if(a==='topup'){ui.pa={app:'Payme',mode:'top',amt:100000,step:'redir'};openPA();return}
  else if(a==='settings'){ui.st=1;ui.stErr='';setUI();return}
  else if(a==='stc'||a==='stx'){ui.st=0;setUI();return}
@@ -428,9 +428,91 @@ function H0(e){const t=e.target.closest('[data-a]');if(!t)return;const a=t.datas
  else if(a==='logout'){S.session=false;ui.mode='driver';ui.at='in';save()}
  else if(a==='reset'){S=def();ui={...ui,loc:null,sheet:null,f:{},step:'form',at:'in',mode:'driver',tab:'explore'};save();toast('Demo data reset')}
  else if(a==='oploc')ui.opLoc=id;
- else if(a==='tog'){const m=S.spots[ui.opLoc];if(m[id]==='b'){toast('Bay '+id+' is reserved by a driver');return}m[id]=m[id]==='f'?'o':'f';save()}
+ else if(a==='tog'){const m=S.spots[ui.opLoc];if(m[id]==='b'){toast('Bay '+id+' is reserved by a driver');return}m[id]=m[id]==='f'?'o':'f';save();if(typeof sbSetSpot==='function')sbSetSpot(ui.opLoc,id,m[id])}
  render()}
 render();
+</script>
+<script>
+const SB_URL = 'https://bwxkqxtdsachrrenaqkt.supabase.co';
+const SB_KEY = 'sb_publishable_oenZjsj98ZmMCTwS-dKr6A_gLVNQE0X';
+
+const sbHeaders = {
+  'apikey': SB_KEY,
+  'Authorization': 'Bearer ' + SB_KEY,
+  'Content-Type': 'application/json',
+  'Prefer': 'resolution=merge-duplicates'
+};
+
+async function sbSeedSpotsIfEmpty() {
+  if (!SB_URL.startsWith('http')) return;
+  const check = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id&limit=1`, { headers: sbHeaders });
+  const rows = await check.json();
+  if (Array.isArray(rows) && rows.length > 0) return;
+
+  const payload = [];
+  for (const [lot_id, bays] of Object.entries(S.spots || {})) {
+    for (const [bay_id, status] of Object.entries(bays)) {
+      payload.push({ lot_id, bay_id, status });
+    }
+  }
+  await fetch(`${SB_URL}/rest/v1/spots`, {
+    method: 'POST',
+    headers: sbHeaders,
+    body: JSON.stringify(payload)
+  });
+}
+
+async function sbPullSpots() {
+  if (!SB_URL.startsWith('http')) return;
+  const res = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id,bay_id,status`, { headers: sbHeaders });
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length) return;
+  for (const r of rows) {
+    if (S.spots[r.lot_id]) S.spots[r.lot_id][r.bay_id] = r.status;
+  }
+  render();
+}
+
+async function sbSetSpot(lot_id, bay_id, status) {
+  if (!SB_URL.startsWith('http')) return;
+  await fetch(`${SB_URL}/rest/v1/spots`, {
+    method: 'POST',
+    headers: sbHeaders,
+    body: JSON.stringify([{ lot_id, bay_id, status, updated_at: new Date().toISOString() }])
+  });
+}
+
+async function sbSaveBooking(b) {
+  if (!SB_URL.startsWith('http') || !b) return;
+  await fetch(`${SB_URL}/rest/v1/bookings`, {
+    method: 'POST',
+    headers: sbHeaders,
+    body: JSON.stringify([{
+      id: b.id, lot_id: b.loc, bay_id: b.spot,
+      plate: b.plate, model: b.model, price: b.price,
+      status: b.status, end_at: b.end
+    }])
+  });
+}
+
+async function sbLogAnpr(lot_id, plate, decision) {
+  if (!SB_URL.startsWith('http')) return;
+  await fetch(`${SB_URL}/rest/v1/anpr_logs`, {
+    method: 'POST',
+    headers: { ...sbHeaders, 'Prefer': 'return=minimal' },
+    body: JSON.stringify([{ lot_id, plate, decision }])
+  });
+}
+
+(async () => {
+  try {
+    await sbSeedSpotsIfEmpty();
+    await sbPullSpots();
+    setInterval(sbPullSpots, 4000);
+  } catch (e) {
+    console.warn('Supabase sync skipped:', e);
+  }
+})();
 </script>
 </body>
 </html>
