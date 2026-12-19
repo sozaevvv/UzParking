@@ -1,1 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UzParking — Охрана и Админ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0b1120; color: #f8fafc; padding: 20px; }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tabs { display: flex; background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 3px; }
+    .tab { border: none; background: transparent; color: #94a3b8; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tab.active { background: #0284c7; color: #fff; }
+    select, input { padding: 9px 12px; border-radius: 9px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 13px; }
+    .badge { font-size: 12px; background: #1e293b; color: #38bdf8; padding: 6px 12px; border-radius: 999px; border: 1px solid #334155; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 16px; }
+    .stat-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    .stat-val { font-size: 28px; font-weight: 700; }
+    .green { color: #22c55e; } .amber { color: #f59e0b; } .red { color: #ef4444; } .sky { color: #38bdf8; }
+    .gate-box { display: grid; grid-template-columns: 1.4fr auto auto auto; gap: 10px; align-items: center; }
+    button { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+    .btn-in { background: #16a34a; color: #fff; }
+    .btn-out { background: #dc2626; color: #fff; }
+    .btn-sim { background: #334155; color: #f8fafc; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    h2 { font-size: 15px; margin-bottom: 10px; color: #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 7px; border-bottom: 1px solid #1f2937; }
+    th { color: #94a3b8; font-weight: 500; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .ok { background: rgba(34,197,94,.16); color: #22c55e; }
+    .bad { background: rgba(239,68,68,.16); color: #ef4444; }
+    .res { background: rgba(245,158,11,.16); color: #f59e0b; }
+    .spots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
+    .spot { padding: 10px; border-radius: 10px; border: 1px solid #334155; text-align: center; font-size: 12px; }
+    .spot-f { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.4); }
+    .spot-b { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.4); }
+    .spot-o { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); }
+    .toast { margin-top: 10px; font-size: 13px; color: #38bdf8; min-height: 18px; }
+    .admin-only { display: none; }
+    body.mode-admin .admin-only { display: block; }
+    @media (max-width: 820px) { .grid, .two-col, .gate-box { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🛡️ UzParking — Контроль доступа</h1>
+      <div class="controls">
+        <div class="tabs">
+          <button class="tab active" id="tab-guard" onclick="setMode('guard')">Охранник</button>
+          <button class="tab" id="tab-admin" onclick="setMode('admin')">Админ</button>
+        </div>
+        <select id="lot-select" onchange="refresh()">
+          <option value="tcm">Tashkent City Mall (tcm)</option>
+          <option value="mgc">Magic City Park (mgc)</option>
+          <option value="alay">Alay Bazaar (alay)</option>
+          <option value="chor">Chorsu Bazaar (chor)</option>
+          <option value="tas">Airport TAS (tas)</option>
+        </select>
+        <span class="badge" id="status">Загрузка...</span>
+      </div>
+    </header>
 
+    <div class="grid">
+      <div class="card"><div class="stat-label">Внутри сейчас</div><div class="stat-val sky" id="stat-inside">—</div></div>
+      <div class="card"><div class="stat-label">Свободно мест</div><div class="stat-val green" id="stat-free">—</div></div>
+      <div class="card"><div class="stat-label">Забронировано</div><div class="stat-val amber" id="stat-booked">—</div></div>
+      <div class="card"><div class="stat-label">Занято</div><div class="stat-val red" id="stat-occ">—</div></div>
+    </div>
+
+    <div class="card">
+      <h2>🚧 Шлагбаум / ANPR-терминал</h2>
+      <div class="gate-box">
+        <input id="plate-input" placeholder="Госномер авто, например: 01 A 777 AA" />
+        <button class="btn-in" onclick="processGate('entry')">⬇ Въезд</button>
+        <button class="btn-out" onclick="processGate('exit')">⬆ Выезд</button>
+        <button class="btn-sim" onclick="simulateCamera()">📷 Тест камеры</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h2>🚗 Машины на парковке / Брони</h2>
+        <input id="search" placeholder="Фильтр по номеру..." oninput="renderBookings()" style="width:100%;margin-bottom:10px;" />
+        <table>
+          <thead><tr><th>Место</th><th>Номер</th><th>Статус</th><th class="admin-only">Действия</th></tr></thead>
+          <tbody id="bookings-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>📷 Журнал въездов и выездов</h2>
+        <table>
+          <thead><tr><th>Время</th><th>Номер</th><th>Напр.</th><th>Решение</th></tr></thead>
+          <tbody id="logs-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card admin-only" style="margin-top:14px;">
+      <h2>🎛️ Управление местами (режим админа)</h2>
+      <div class="spots-grid" id="spots-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const SB_URL = "https://bwxkqxtdsachrrenaqkt.supabase.co";
+    const SB_KEY = "sb_publishable_oenZjsj98ZmMCTwS-dKr6A_gLVNQE0X";
+    let bookings = [];
+    let spots = [];
+
+    const norm = s => (s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const lot = () => document.getElementById("lot-select").value;
+    const toast = msg => { document.getElementById("toast").textContent = msg; };
+
+    function setMode(mode) {
+      document.body.classList.toggle("mode-admin", mode === "admin");
+      document.getElementById("tab-guard").classList.toggle("active", mode === "guard");
+      document.getElementById("tab-admin").classList.toggle("active", mode === "admin");
+      renderBookings();
+    }
+
+    async function sbReq(path, method = "GET", body = null) {
+      const opts = { method, headers: { apikey: SB_KEY, "Content-Type": "application/json", Prefer: "return=representation" } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(`${SB_URL}/rest/v1/${path}`, opts);
+      if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}`);
+      return method === "DELETE" ? [] : res.json();
+    }
+
+    async function processGate(direction) {
+      const raw = document.getElementById("plate-input").value.trim() || "01 A 777 AA";
+      const target = norm(raw);
+      const match = bookings.find(b => norm(b.plate) === target && b.status !== "completed" && b.status !== "cancelled");
+
+      let decision = "DENIED";
+      let bayId = match?.bay_id || null;
+
+      if (direction === "entry") {
+        if (match) {
+          decision = "ALLOWED";
+          await sbReq(`bookings?id=eq.${encodeURIComponent(match.id)}`, "PATCH", { status: "checked_in" });
+          if (bayId) await sbReq(`spots?lot_id=eq.${lot()}&bay_id=eq.${encodeURIComponent(bayId)}`, "PATCH", { status: "o" });
+          toast(`✅ Въезд разрешён: ${raw} (бронь #${match.id}, место ${bayId || "—"})`);
+        } else {
+          const freeSpot = spots.find(s => s.status === "f");
+          if (freeSpot) {
+            decision = "ALLOWED";
+            bayId = freeSpot.bay_id;
+            await sbReq(`spots?lot_id=eq.${lot()}&bay_id=eq.${encodeURIComponent(bayId)}`, "PATCH", { status: "o" });
+            toast(`✅ Гостевой въезд: ${raw} → занято место ${bayId}`);
+          } else {
+            toast(`⛔ Отказ: ${raw} — нет свободных мест и активной брони`);
+          }
+        }
+      } else {
+        if (match) {
+          decision = "ALLOWED";
+          await sbReq(`bookings?id=eq.${encodeURIComponent(match.id)}`, "PATCH", { status: "completed" });
+          if (bayId) await sbReq(`spots?lot_id=eq.${lot()}&bay_id=eq.${encodeURIComponent(bayId)}`, "PATCH", { status: "f" });
+          toast(`⬆ Выезд зафиксирован: ${raw} — место ${bayId || "—"} освобождено`);
+        } else {
+          decision = "ALLOWED";
+          const occSpot = spots.find(s => s.status === "o");
+          if (occSpot) {
+            bayId = occSpot.bay_id;
+            await sbReq(`spots?lot_id=eq.${lot()}&bay_id=eq.${encodeURIComponent(bayId)}`, "PATCH", { status: "f" });
+          }
+          toast(`⬆ Выезд зафиксирован: ${raw}`);
+        }
+      }
+
+      await sbReq("anpr_logs", "POST", { lot_id: lot(), plate: raw, direction, decision });
+      await refresh();
+    }
+
+    function simulateCamera() {
+      const sample = bookings.find(b => b.status === "reserved") || bookings[0];
+      const dir = sample?.status === "checked_in" ? "exit" : "entry";
+      document.getElementById("plate-input").value = sample?.plate || "01 A 777 AA";
+      processGate(dir);
+    }
+
+    async function setBookingStatus(id, status) {
+      await sbReq(`bookings?id=eq.${encodeURIComponent(id)}`, "PATCH", { status });
+      toast(`Бронь #${id} → ${status}`);
+      await refresh();
+    }
+
+    async function setSpotStatus(bayId, status) {
+      await sbReq(`spots?lot_id=eq.${lot()}&bay_id=eq.${encodeURIComponent(bayId)}`, "PATCH", { status });
+      toast(`Место ${bayId} → ${status}`);
+      await refresh();
+    }
+
+    function renderBookings() {
+      const isAdmin = document.body.classList.contains("mode-admin");
+      const q = norm(document.getElementById("search").value);
+      const list = bookings.filter(b => (!q || norm(b.plate).includes(q)) && (isAdmin || b.status !== "completed"));
+      document.getElementById("bookings-body").innerHTML = list.slice(-15).reverse().map(b => {
+        const st = b.status || "reserved";
+        const cls = st === "checked_in" ? "ok" : st === "completed" ? "bad" : "res";
+        return `<tr>
+          <td><b>${b.bay_id || "—"}</b></td>
+          <td>${b.plate}</td>
+          <td><span class="pill ${cls}">${st}</span></td>
+          <td class="admin-only">
+            <button class="btn-sm" onclick="setBookingStatus('${b.id}','checked_in')">Внутри</button>
+            <button class="btn-sm" onclick="setBookingStatus('${b.id}','completed')">Закрыть</button>
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="4" style="color:#64748b">Нет записей</td></tr>`;
+    }
+
+    async function refresh() {
+      try {
+        const [sp, bk, lg] = await Promise.all([
+          sbReq(`spots?select=bay_id,status&lot_id=eq.${lot()}&order=bay_id.asc`),
+          sbReq(`bookings?select=id,bay_id,plate,model,status&lot_id=eq.${lot()}&limit=100`),
+          sbReq(`anpr_logs?select=plate,direction,decision,created_at&lot_id=eq.${lot()}&order=id.desc&limit=12`),
+        ]);
+        spots = sp; bookings = bk;
+
+        const free = spots.filter(s => s.status === "f").length;
+        const booked = spots.filter(s => s.status === "b").length;
+        const occ = spots.filter(s => s.status === "o").length;
+        const inside = bookings.filter(b => b.status === "checked_in").length || occ;
+
+        document.getElementById("stat-inside").textContent = inside;
+        document.getElementById("stat-free").textContent = free;
+        document.getElementById("stat-booked").textContent = booked;
+        document.getElementById("stat-occ").textContent = occ;
+
+        renderBookings();
+
+        document.getElementById("logs-body").innerHTML = lg.map(l => {
+          const t = l.created_at ? new Date(l.created_at).toLocaleTimeString() : "—";
+          const dir = l.direction === "exit" ? "⬆ Выезд" : "⬇ Въезд";
+          const cls = l.decision === "ALLOWED" ? "ok" : "bad";
+          return `<tr><td>${t}</td><td><b>${l.plate}</b></td><td>${dir}</td><td><span class="pill ${cls}">${l.decision}</span></td></tr>`;
+        }).join("") || `<tr><td colspan="4" style="color:#64748b">Логов нет</td></tr>`;
+
+        document.getElementById("spots-grid").innerHTML = spots.map(s => {
+          const next = s.status === "f" ? "o" : s.status === "o" ? "b" : "f";
+          return `<div class="spot spot-${s.status}" onclick="setSpotStatus('${s.bay_id}','${next}')">
+            <b>${s.bay_id}</b><br/>${s.status.toUpperCase()}
+          </div>`;
+        }).join("");
+
+        document.getElementById("status").textContent = "Онлайн · " + new Date().toLocaleTimeString();
+      } catch (e) {
+        document.getElementById("status").textContent = "Ошибка Supabase";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
