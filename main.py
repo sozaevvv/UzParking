@@ -11,7 +11,7 @@ TOKEN = os.getenv("BOT_TOKEN")
 WEBAPP_URL = "https://sozaevvv.github.io/UzParking/"
 
 SB_URL = "https://bwxkqxtdsachrrenaqkt.supabase.co"
-SB_KEY = os.getenv("SUPABASE_KEY")
+SB_KEY = os.getenv("SUPABASE_KEY") or "sb_publishable_oenZjsj98ZmMCTwS-dKr6A_gLVNQE0X"
 
 LOTS = {
     "tcm": "Tashkent City Mall",
