@@ -443,9 +443,6 @@ const sbHeaders = {
   'Prefer': 'resolution=merge-duplicates'
 };
 
-let sbPulling = false;
-let lastSpotsSig = JSON.stringify(S.spots || {});
-
 async function sbSeedSpotsIfEmpty() {
   if (!SB_URL.startsWith('http')) return;
   const check = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id&limit=1`, { headers: sbHeaders });
@@ -465,34 +462,17 @@ async function sbSeedSpotsIfEmpty() {
   });
 }
 
-async function sbPullSpots() {
-  if (!SB_URL.startsWith('http') || sbPulling || document.hidden) return;
-  sbPulling = true;
-  try {
-    const res = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id,bay_id,status`, { headers: sbHeaders });
-    if (!res.ok) return;
-    const rows = await res.json();
-    if (!Array.isArray(rows) || !rows.length) return;
-
-    let changed = false;
-    for (const r of rows) {
-      if (S.spots[r.lot_id] && S.spots[r.lot_id][r.bay_id] !== r.status) {
-        S.spots[r.lot_id][r.bay_id] = r.status;
-        changed = true;
-      }
-    }
-
-    const nextSig = JSON.stringify(S.spots);
-    if (changed || nextSig !== lastSpotsSig) {
-      lastSpotsSig = nextSig;
-      save();
-      if (!ui.sheet && !ui.pa && !ui.st) {
-        render();
-      }
-    }
-  } finally {
-    sbPulling = false;
+async function sbPullSpots(forceRender = false) {
+  if (!SB_URL.startsWith('http')) return;
+  const res = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id,bay_id,status`, { headers: sbHeaders });
+  if (!res.ok) return;
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length) return;
+  for (const r of rows) {
+    if (S.spots[r.lot_id]) S.spots[r.lot_id][r.bay_id] = r.status;
   }
+  save();
+  if (forceRender && !ui.sheet && !ui.pa && !ui.st) render();
 }
 
 async function sbSetSpot(lot_id, bay_id, status) {
@@ -502,7 +482,6 @@ async function sbSetSpot(lot_id, bay_id, status) {
     headers: sbHeaders,
     body: JSON.stringify([{ lot_id, bay_id, status, updated_at: new Date().toISOString() }])
   });
-  lastSpotsSig = JSON.stringify(S.spots);
 }
 
 async function sbSaveBooking(b) {
@@ -530,8 +509,7 @@ async function sbLogAnpr(lot_id, plate, decision) {
 (async () => {
   try {
     await sbSeedSpotsIfEmpty();
-    await sbPullSpots();
-    setInterval(sbPullSpots, 10000);
+    await sbPullSpots(false);
   } catch (e) {
     console.warn('Supabase sync skipped:', e);
   }
