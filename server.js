@@ -77,16 +77,13 @@ app.post('/api/auth/request-otp', async (req, res) => {
     const code = String(Math.floor(100000 + Math.random() * 900000));
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
-    await sb('otp_codes', {
-      method: 'POST',
-      body: JSON.stringify([{
-        phone,
-        code,
-        expires_at: expiresAt,
-        mode: req.body.mode || 'in',
-        full_name: req.body.name || null,
-        plate: req.body.plate || null,
-        model: req.body.model || null
+   await sb('otp_codes', {
+  method: 'POST',
+  body: JSON.stringify([{
+    phone,
+    code,
+    expires_at: expiresAt,
+    full_name: req.body.name || null,
       }])
     });
 
