@@ -6,8 +6,9 @@
 <title>UzParking — Smart Mobility Tashkent</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdn.jsdelivr.net/npm/lucide@0.453.0/dist/umd/lucide.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.453.0/dist/umd/lucide.min.js" crossorigin=""></script>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" crossorigin="">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin=""></script>
 <style>
 :root{--bg:#F8FAFC;--card:#FFFFFF;--fg:#0F172A;--mut:#64748B;--bd:#E2E8F0;--ink:#0F172A;--inkfg:#FFFFFF;--map:#EEF2F7;--free:#10B981;--ev:#3B82F6;--occ:#F43F5E;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -38,26 +39,29 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:"Plus Jakarta San
 .fade{animation:fd .3s ease}@keyframes fd{from{opacity:0;transform:translateY(6px)}}
 #splash{transition:opacity .3s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.draw{stroke-dashoffset:0}}
-.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-layer{position:absolute;left:0;top:0}.leaflet-container{overflow:hidden;position:relative;touch-action:none;isolation:isolate}
-.leaflet-tile,.leaflet-marker-icon{user-select:none;-webkit-user-drag:none}.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}.leaflet-zoom-animated{transform-origin:0 0}
-.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}.leaflet-zoom-anim .leaflet-tile{transition:none}
-.leaflet-tile-pane{z-index:200}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}.leaflet-pane{z-index:400}
-.leaflet-marker-icon.leaflet-interactive{cursor:pointer;pointer-events:auto}.leaflet-tooltip{position:absolute;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap;pointer-events:none}
-#lf{background:var(--map) repeating-linear-gradient(0deg,transparent 0 39px,#0001 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,#0001 39px 40px)}
+#lf{background:var(--map)}
+.maplibregl-ctrl-top-right{top:64px!important}
+.uz-tag{padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;line-height:1;color:#fff;border:2px solid #fff;box-shadow:0 6px 16px rgba(2,6,23,.45);cursor:pointer;white-space:nowrap;transition:transform .15s}
+.uz-tag:hover,.uz-tag.on{transform:scale(1.12)}
+.uz-metro{width:24px;height:24px;border-radius:7px;background:#3B82F6;color:#fff;font:800 12px/24px system-ui,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 3px 10px rgba(2,6,23,.35);pointer-events:none}
+.uz-me{width:18px;height:18px;border-radius:999px;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
 :root[data-theme="dark"]{--bg:#060B18;--card:#0F172A;--fg:#F1F5F9;--mut:#94A3B8;--bd:#1E293B;--ink:#F1F5F9;--inkfg:#0F172A;--map:#0B1426}
 [data-a]{cursor:pointer;touch-action:manipulation}
 </style>
 </head>
 <body>
-<div id="splash" class="fixed inset-0 z-[60] flex flex-col items-center justify-center" style="background:#0F172A;color:#fff"><div id="splogo"></div><div class="mt-5 text-2xl font-extrabold tracking-tight">UzParking</div><div class="mt-1 text-sm opacity-60">Smart Urban Mobility • Tashkent • build v8</div></div>
+<div id="splash" class="fixed inset-0 z-[60] flex flex-col items-center justify-center" style="background:#0F172A;color:#fff"><div id="splogo"></div><div class="mt-5 text-2xl font-extrabold tracking-tight">UzParking</div><div class="mt-1 text-sm opacity-60">Smart Urban Mobility • Tashkent • build v9-vec</div></div>
 <div id="app" class="frame"></div>
 <div id="toast" class="fixed left-1/2 -translate-x-1/2 top-4 z-[70] hidden px-4 py-2 rounded-full text-sm font-semibold shadow-lg" style="background:var(--ink);color:var(--inkfg)"></div>
 <div id="overlay"></div><div id="bm"></div><div id="pa"></div><div id="st"></div>
 <script>
-const LFL=window.L;const LOGO=(s=36)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#0F172A"/><path class="draw" d="M17 37V13h8.5a7.5 7.5 0 010 15H17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25.5" cy="20.5" r="2.6" fill="#10B981"/><path d="M27 37q2.5-3 5 0t5 0" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round"/></svg>`;
+const API_URL = 'https://uzparking.onrender.com';
+const AUTH_TOKEN_KEY = 'uzparking_auth_token';
+
+const LOGO=(s=36)=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#0F172A"/><path class="draw" d="M17 37V13h8.5a7.5 7.5 0 010 15H17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25.5" cy="20.5" r="2.6" fill="#10B981"/><path d="M27 37q2.5-3 5 0t5 0" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round"/></svg>`;
 {const l=document.createElement('link');l.rel='icon';l.type='image/svg+xml';l.href='data:image/svg+xml,'+encodeURIComponent(LOGO(64));document.head.appendChild(l)}
 document.getElementById('splogo').innerHTML=LOGO(84);
-setTimeout(()=>document.getElementById('splash').style.opacity=0,900);setTimeout(()=>document.getElementById('splash').remove(),1200);
+setTimeout(()=>document.getElementById('splash').style.opacity=0,900);setTimeout(()=>{const s=document.getElementById('splash');if(s)s.remove()},1200);
 
 const LOCS=[['tcm','Tashkent City Mall','Sayilgoh St, Yunusabad','EV chargers',['A1','A2','B1','B2'],41.3446,69.2838,62,8,2.1],['mgc','Magic City Park','Amir Temur Ave','Family park',['A8'],41.3096,69.2528,70,10,4.8],['alay','Alay Bazaar (Oloy)','Mirzo Ulugbek district','High demand',[],41.3367,69.3345,82,6,3.4],['chor','Chorsu Bazaar','Eski Shahar','Old city',[],41.3268,69.2347,88,-4,1.2],['tas','Tashkent Intl. Airport (TAS)','Sergeli, Airport Rd','Short-stay',['A1','B8'],41.2579,69.2812,55,9,7.9],['meg','Mega Planet','Yunusabad','Shopping',['A1'],41.3571,69.2837,66,5,3],['sam','Samarkand Darvoza','Shaykhontohur','Mall',[],41.3283,69.2064,48,10,5.2],['nxt','Next Mall','Mirabad','Mall',['B1','B2'],41.3631,69.3009,58,7,5.6],['sqr','Amir Temur Square','City center','Center',[],41.3111,69.2797,72,8,.8],['rly','Railway Station','Tashkent-Central','Transit',[],41.2916,69.2791,68,-6,3.9],['exp','Uzexpocentre','Mirzo Ulugbek','Events',['A1','A2'],41.3469,69.2975,35,12,4.4],['nav','Navoi Theatre','Mirabad','Culture',[],41.3059,69.2684,60,9,1.9]].map(([id,name,area,tag,ev,la,lo,b,tr,dist])=>({id,name,area,tag,ev,la,lo,b,tr,dist,occ:Math.round(b*.16),x:(lo-69.19)/.16*300+20,y:(41.375-la)/.13*180+15}));
 const IDS=[...'AB'].flatMap(r=>[1,2,3,4,5,6,7,8].map(n=>r+n));
@@ -73,28 +77,42 @@ const def=()=>({acct:null,session:false,cars:[],car:0,wallet:250000,spots:seed()
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.spots)S=def();if(!S.bank)S.bank={Payme:3000000,Click:1500000,'Uzum Bank':2000000};if(!S.cards)S.cards=DEFC();if(S.cs==null)S.cs=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 window.addEventListener('storage',e=>{if(e.key===KEY){try{S=JSON.parse(e.newValue)||def();render()}catch(x){}}});
-let ui={t:0,bm:0,sel:null,scan:null,mode:'driver',tab:'explore',filter:'all',loc:null,opLoc:'tcm',sheet:null,at:'in',step:'form',f:{},err:'',pend:null,addCar:false};
+let ui={t:0,bm:0,sel:null,scan:null,mode:'driver',tab:'explore',filter:'all',loc:null,opLoc:'tcm',sheet:null,at:'in',step:'form',f:{},err:'',pend:null,addCar:false,busyAuth:false,rm:1,rt:null};
 const free=id=>Object.values(S.spots[id]).filter(v=>v==='f').length;
 const fr=l=>{const f=free(l.id);return ui.t?Math.max(0,Math.min(16,f-Math.round(l.tr*ui.t*.16))):f};
 const ld=l=>(16-fr(l))/16*100;const TR=l=>{const x=ld(l);return x<40?0:x<=85?1:2};
-const P=l=>[5000,8000,14000][TR(l)];const TC=l=>['var(--free)','#F59E0B','var(--occ)'][TR(l)];
+const P=l=>[5000,8000,14000][TR(l)];const TC=l=>['#10B981','#F59E0B','#F43F5E'][TR(l)];
 const fb=()=>{const m=S.fines.filter(f=>S.cars.some(c=>c.plate.replace(/\s/g,'')===f.plate.replace(/\s/g,'')));return m.length?`<div class="card p-3 mb-3 flex items-center justify-between" style="border-color:var(--occ)"><div><b class="text-sm" style="color:var(--occ)">Fine · ${fmt(440000)}</b><div class="text-xs mut">${m[0].plate}: no valid booking</div></div><button data-a="payfine" class="pill on">Pay</button></div>`:''};
 const dg=s=>(s||'').replace(/\D/g,'');
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hidden'),2200)}
 const price=(l,d,m)=>Math.round(P(l)*(d-.25))+(m?2500:0);
 const plateTag=p=>`<span class="inline-flex rounded-md overflow-hidden border border-slate-300 align-middle"><span class="bg-blue-600 text-white text-[9px] font-bold px-1 flex items-center">UZ</span><span class="bg-white text-slate-900 font-extrabold tracking-wider px-2 py-0.5 text-sm">${p}</span></span>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function apiRequestOtp(payload){
+  const r=await fetch(`${API_URL}/api/auth/request-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||'Failed to send code');
+  return data;
+}
+async function apiVerifyOtp(payload){
+  const r=await fetch(`${API_URL}/api/auth/verify-otp`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||'Invalid code');
+  return data;
+}
 
 /* ---------- Auth ---------- */
 const inp=(k,lab,ph,t='text')=>`<label class="block mb-3"><span class="text-xs font-semibold mut">${lab}</span><input data-k="${k}" type="${t}" value="${ui.f[k]||''}" placeholder="${ph}" class="inp mt-1"></label>`;
 function auth(){const up=ui.at==='up';
  return `<div class="px-5 pt-6 pb-10 min-h-screen flex flex-col fade"><div class="flex items-center justify-between"><div class="flex items-center gap-2">${LOGO(38)}<b class="text-lg tracking-tight">UzParking</b></div><button data-a="settings" class="pill">⚙ Settings</button></div>
  <h1 class="text-[32px] leading-[1.1] font-extrabold tracking-tight mt-10">Park smarter<br>across Tashkent.</h1><p class="mut text-sm mt-2 mb-6">Reserve a bay, pay with Payme or Click, and drive straight in.</p>
- ${ui.step==='otp'?`<div class="card p-5"><div class="font-bold">Enter SMS code</div><div class="text-xs mut mb-3">Sent to ${ui.pend.phone}. Auto-filled for the demo.</div><input id="otp" value="7777" maxlength="4" inputmode="numeric" class="inp text-center text-2xl tracking-[.6em] font-extrabold mb-2"><div class="text-xs mb-2" style="color:var(--occ)">${ui.err||'&nbsp;'}</div><button data-a="verify" class="btn">Verify and continue</button><button data-a="astep" class="btn ghost mt-2">Change number</button></div>`
+ ${ui.step==='otp'?`<div class="card p-5"><div class="font-bold">Enter OTP code</div><div class="text-xs mut mb-3">Sent to Telegram / ${ui.pend.phone}.</div>${ui.pend&&ui.pend.tgUrl?`<a href="${esc(ui.pend.tgUrl)}" target="_blank" rel="noopener" class="btn ghost mb-3">Open Telegram bot to get code</a>`:''}<input id="otp" value="" maxlength="6" inputmode="numeric" placeholder="123456" class="inp text-center text-2xl tracking-[.45em] font-extrabold mb-2"><div class="text-xs mb-2" style="color:var(--occ)">${ui.err||'&nbsp;'}</div><button data-a="verify" class="btn" ${ui.busyAuth?'disabled':''}>${ui.busyAuth?'Checking…':'Verify and continue'}</button><button data-a="astep" class="btn ghost mt-2">Change number</button></div>`
  :`<div class="card p-5"><div class="grid grid-cols-2 p-1 rounded-2xl mb-4" style="background:var(--bg)">${[['in','Sign In'],['up','Create Account']].map(([k,t])=>`<button data-a="atab" data-id="${k}" class="py-2 rounded-xl text-sm font-bold" style="${ui.at===k?'background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)':'color:var(--mut)'}">${t}</button>`).join('')}</div>
  ${up?inp('name','Full name','Aziz Karimov'):''}${inp('phone','Phone number','+998 90 123 45 67','tel')}${up?inp('plate','Vehicle plate','01 A 777 AA')+inp('model','Car model','BYD Song Plus'):''}
- <div class="text-xs mb-2" style="color:var(--occ)">${ui.err||'&nbsp;'}</div><button data-a="send" class="btn">${up?'Create account':'Send code'}</button></div>
+ <div class="text-xs mb-2" style="color:var(--occ)">${ui.err||'&nbsp;'}</div><button data-a="send" class="btn" ${ui.busyAuth?'disabled':''}>${ui.busyAuth?'Sending…':up?'Create account':'Send code'}</button></div>
  <button data-a="demo" class="btn ghost mt-3">${I('zap')} Continue as Demo User (1-Click Judge Access)</button>`}
- <p class="text-center text-xs mut mt-auto pt-8">Data stays on this device. Nothing is sent to a server. · build v8</p></div>`}
+ <p class="text-center text-xs mut mt-auto pt-8">OTP &amp; profile sync via backend · build v9-vec</p></div>`}
 
 /* ---------- Shared ---------- */
 function lot(l,act){const m=S.spots[l.id];
@@ -107,7 +125,6 @@ function GetHeader(){return `<div class="flex items-center justify-between px-4 
 
 /* ---------- Explore ---------- */
 function list(){let a=LOCS.slice();if(ui.filter==='ev')a=a.filter(l=>l.ev.length);if(ui.filter==='near')a.sort((x,y)=>x.dist-y.dist);if(ui.filter==='price')a.sort((x,y)=>P(x)-P(y));return a}
-const col=f=>f===0?'var(--occ)':f<5?'#F59E0B':'var(--free)';
 function explore(){
  if(ui.loc){const l=L(ui.loc),f=free(l.id);return `<div class="px-4 pb-32 fade"><button data-a="back" class="flex items-center gap-1 text-sm font-semibold mut mb-2">${I('arrow-left')} All locations</button><div class="flex justify-between items-end mb-3"><div><h2 class="text-xl font-extrabold tracking-tight leading-tight">${l.name}</h2><div class="text-sm mut">${fmt(P(l))}/hr · first 15 min free</div></div><div class="text-right"><div class="text-2xl font-extrabold leading-none" style="color:${TC(l)}">${f}</div><div class="text-xs mut">free</div></div></div>${lot(l,'spot')}<button data-a="route" data-id="${l.id}" class="btn ghost mt-3">${I('navigation')} Route to this parking</button><p class="text-center text-sm mut mt-3">Tap an available bay to book it.</p></div>`}
  const vis=list().map(l=>l.id);
@@ -121,7 +138,7 @@ function explore(){
  <div class="space-y-3">${list().map(l=>{const f=fr(l);return `<button data-a="loc" data-id="${l.id}" class="card p-4 w-full text-left flex gap-3 items-center"><div class="w-11 h-11 rounded-2xl grid place-items-center shrink-0" style="background:color-mix(in srgb,${TC(l)} 15%,var(--card));color:${TC(l)}">${I(l.ev.length?'zap':'map-pin','w-5 h-5')}</div><div class="min-w-0 flex-1"><div class="font-bold leading-tight">${l.name}</div><div class="text-xs mut">${l.dist} km · ${l.tag}${l.ev.length&&l.tag!=='EV chargers'?' · EV':''}</div></div><div class="text-right shrink-0"><div class="font-extrabold text-sm">${fmt(P(l))}</div><div class="text-xs font-semibold" style="color:${TC(l)}">${f} free${f<=3&&f>0?' · busy':''}</div></div></button>`}).join('')||'<div class="mut text-sm text-center py-6">No locations match.</div>'}</div></div>`}
 
 /* ---------- Booking sheet ---------- */
-function sheet(){const s=ui.sheet;if(!s)return '';const l=L(ui.loc),tot=price(l,s.d,s.mt),car=S.cars[s.car];
+function sheet(){const s=ui.sheet;if(!s)return '';const l=L(ui.loc),tot=price(l,s.d,s.mt);
  return `<div class="fixed inset-0 z-40" style="background:rgba(2,6,23,.55)" data-a="close"><div class="sheet absolute bottom-0 left-0 right-0 max-w-[430px] mx-auto p-5 overflow-auto" style="background:var(--card);color:var(--fg);border-radius:28px 28px 0 0;max-height:92vh;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))">
  <div class="flex justify-between items-start mb-4"><div><div class="text-xl font-extrabold tracking-tight">Bay ${s.spot}${l.ev.includes(s.spot)?' ⚡':''}</div><div class="text-xs mut">${l.name} · ${fmt(P(l))}/hr</div></div><span class="text-[11px] font-bold px-2.5 py-1 rounded-full" style="background:color-mix(in srgb,var(--free) 16%,var(--card));color:var(--free)">First 15 mins free</span></div>
  <div class="text-xs font-semibold mut mb-1.5">Duration</div><div class="grid grid-cols-5 gap-1.5 mb-4">${DURS.map(([d,t])=>`<button data-a="dur" data-id="${d}" class="pill text-center px-1 ${s.d===d?'on':''}">${t}</button>`).join('')}</div>
@@ -173,6 +190,7 @@ function render(){const a=document.getElementById('app');
  try{lucide.createIcons()}catch(x){};tick();if(ui.bm){refBM();bmUI()}}
 function tick(){const e=document.getElementById('tmr');if(!e||!S.booking)return;const s=Math.floor((S.booking.end-Date.now())/1000);if(s<0){e.textContent='Time expired';e.style.fontSize='24px';return}const z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(s/3600))}:${z(Math.floor(s%3600/60))}:${z(s%60)}`}
 setInterval(tick,1000);
+
 const DICT={};`Park smarter|Паркуйтесь умнее|Aqlliroq to‘xtang
 across Tashkent.|по всему Ташкенту.|butun Toshkent bo‘ylab.
 Reserve a bay, pay with Payme or Click, and drive straight in.|Забронируйте место, оплатите через Payme или Click и заезжайте.|Joy band qiling, Payme yoki Click orqali to‘lang va kiring.
@@ -184,11 +202,10 @@ Phone number|Номер телефона|Telefon raqami
 Vehicle plate|Госномер|Davlat raqami
 Car model|Модель авто|Avto modeli
 Send code|Отправить код|Kod yuborish
-Enter SMS code|Введите SMS-код|SMS kodni kiriting
+Enter OTP code|Введите OTP-код|OTP kodni kiriting
 Verify and continue|Подтвердить и продолжить|Tasdiqlash va davom etish
 Change number|Изменить номер|Raqamni o‘zgartirish
 Continue as Demo User (1-Click Judge Access)|Войти как демо-пользователь (1 клик для жюри)|Demo foydalanuvchi sifatida kirish (jyuri uchun 1 klik)
-Data stays on this device. Nothing is sent to a server. · build v8|Данные хранятся на этом устройстве. Ничего не отправляется на сервер. · build v8|Ma’lumotlar shu qurilmada saqlanadi. Serverga hech narsa yuborilmaydi. · build v8
 Driver App|Водитель|Haydovchi
 ANPR & IoT Admin|ANPR и IoT-админ|ANPR va IoT admin
 Explore|Поиск|Qidiruv
@@ -272,7 +289,6 @@ Pay|Оплатить|To‘lash
 ✕ Cancel|✕ Отмена|✕ Bekor qilish
 Top up UzParking Wallet|Пополнение кошелька UzParking|UzParking hamyonini to‘ldirish
 Not enough funds on this card|Недостаточно средств на карте|Kartada mablag‘ yetarli emas
-Wrong code. Use 7777.|Неверный код. Используйте 7777.|Kod noto‘g‘ri. 7777 dan foydalaning.
 Processing payment…|Обработка платежа…|To‘lov amalga oshirilmoqda…
 Wallet topped up|Кошелёк пополнен|Hamyon to‘ldirildi
 Barrier opened. Welcome!|Шлагбаум открыт. Добро пожаловать!|Shlagbaum ochildi. Xush kelibsiz!
@@ -296,13 +312,13 @@ Enter a 16-digit card number|Введите 16-значный номер кар�
 Enter expiry as MM/YY|Срок в формате ММ/ГГ|Muddatni MM/YY ko‘rinishida kiriting
 Default|По умолчанию|Asosiy
 Only the first 4 and last 4 digits are kept on this device.|На устройстве хранятся только первые 4 и последние 4 цифры.|Qurilmada faqat birinchi 4 va oxirgi 4 raqam saqlanadi.
-No account for this number. Create one or use Demo User.|Нет аккаунта с этим номером. Создайте его или войдите как демо.|Bu raqamga akkaunt yo‘q. Yarating yoki demo bilan kiring.
 Fill in every field, including a full phone number.|Заполните все поля, включая полный номер телефона.|Barcha maydonlarni, to‘liq telefon raqamini ham to‘ldiring.
 Wallet balance too low. Pick another method or top up.|Недостаточно средств в кошельке. Выберите другой способ или пополните.|Hamyonda mablag‘ yetarli emas. Boshqa usul tanlang yoki to‘ldiring.`.split('\n').forEach(l=>{const a=l.split('|');DICT[a[0]]=[a[1],a[2]]});
-const RXS=[[/^Hello, (.+)$/,'Привет, $1','Salom, $1'],[/^(\d+) free · busy$/,'$1 своб. · занято','$1 bo‘sh · band'],[/^(\d+) free$/,'$1 своб.','$1 bo‘sh'],[/^(.+)\/hr · first 15 min free$/,'$1/ч · первые 15 мин бесплатно','$1/soat · dastlabki 15 daq bepul'],[/^Bay (\w+) is occupied$/,'Место $1 занято','Joy $1 band'],[/^Bay (\w+)$/,'Место $1','Joy $1'],[/^Scan at the barrier · (.+)$/,'Покажите у шлагбаума · $1','Shlagbaumda ko‘rsating · $1'],[/^Paid via (.+)$/,'Оплачено: $1','To‘landi: $1'],[/^Sent to (.+)\. Auto-filled for the demo\.$/,'Отправлено на $1. Для демо код подставлен.','$1 raqamiga yuborildi. Demo uchun avto-to‘ldirilgan.'],[/^~(\d+) bays expected free on arrival$/,'~$1 мест будет свободно к прибытию','Yetib borganda ~$1 joy bo‘sh bo‘ladi'],[/^Opening (.+)…$/,'Открываем $1…','$1 ochilmoqda…'],[/^Pay (\d.+)$/,'Оплатить $1','To‘lash $1'],[/^Top up (\d.+)$/,'Пополнить $1','To‘ldirish $1'],[/^Fine · (.+)$/,'Штраф · $1','Jarima · $1'],[/^Hello$/,'Привет','Salom']];
+const RXS=[[/^Hello, (.+)$/,'Привет, $1','Salom, $1'],[/^(\d+) free · busy$/,'$1 своб. · занято','$1 bo‘sh · band'],[/^(\d+) free$/,'$1 своб.','$1 bo‘sh'],[/^(.+)\/hr · first 15 min free$/,'$1/ч · первые 15 мин бесплатно','$1/soat · dastlabki 15 daq bepul'],[/^Bay (\w+) is occupied$/,'Место $1 занято','Joy $1 band'],[/^Bay (\w+)$/,'Место $1','Joy $1'],[/^Scan at the barrier · (.+)$/,'Покажите у шлагбаума · $1','Shlagbaumda ko‘rsating · $1'],[/^Paid via (.+)$/,'Оплачено: $1','To‘landi: $1'],[/^~(\d+) bays expected free on arrival$/,'~$1 мест будет свободно к прибытию','Yetib borganda ~$1 joy bo‘sh bo‘ladi'],[/^Opening (.+)…$/,'Открываем $1…','$1 ochilmoqda…'],[/^Pay (\d.+)$/,'Оплатить $1','To‘lash $1'],[/^Top up (\d.+)$/,'Пополнить $1','To‘ldirish $1'],[/^Fine · (.+)$/,'Штраф · $1','Jarima · $1'],[/^Hello$/,'Привет','Salom']];
 let ST;try{ST=JSON.parse(localStorage.getItem('uzp_set'))}catch(e){}ST=Object.assign({theme:'auto',lang:'en'},ST||{});
 const saveST=()=>{try{localStorage.setItem('uzp_set',JSON.stringify(ST))}catch(e){}};
-const applyTheme=()=>{const d=document.documentElement;if(ST.theme==='auto')delete d.dataset.theme;else d.dataset.theme=ST.theme;d.lang=ST.lang};applyTheme();
+const isDarkTheme=()=>document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);
+const applyTheme=()=>{const d=document.documentElement;if(ST.theme==='auto')delete d.dataset.theme;else d.dataset.theme=ST.theme;d.lang=ST.lang;if(BM&&typeof BM.setStyle==='function'){try{BM.setStyle(mapStyleUrl())}catch(e){}}};applyTheme();
 function trn(root){if(ST.lang==='en')return;const li=ST.lang==='ru'?0:1,w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const p=n.parentNode&&n.parentNode.nodeName;if(p==='SCRIPT'||p==='STYLE')continue;const raw=n.nodeValue,s=raw.trim();if(!s)continue;let r=DICT[s]&&DICT[s][li];if(!r)for(const x of RXS){if(x[0].test(s)){r=s.replace(x[0],x[1+li]);break}}if(r&&r!==s)n.nodeValue=raw.replace(s,r)}}
 function setUI(){const o=document.getElementById('st');if(!ui.st){o.innerHTML='';return}const pl=(k,v,n,fn)=>`<button data-a="${fn}" data-id="${k}" class="pill ${v===k?'on':''}">${n}</button>`;
  o.innerHTML=`<div class="fixed inset-0 z-[58]" style="background:rgba(2,6,23,.55)" data-a="stx"><div class="sheet absolute bottom-0 left-0 right-0 max-w-[430px] mx-auto p-5 overflow-auto" style="background:var(--card);color:var(--fg);border-radius:28px 28px 0 0;max-height:92vh;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))"><div class="flex justify-between items-center mb-4"><b class="text-xl">Settings</b><button data-a="stc" class="pill">✕</button></div>
@@ -311,24 +327,106 @@ function setUI(){const o=document.getElementById('st');if(!ui.st){o.innerHTML=''
  <b>My cards</b><div class="mt-2">${S.cards.map((c,i)=>`<div class="card p-3 mb-2 flex items-center gap-3" style="${S.cs===i?'border:2px solid var(--ink)':''}"><button data-a="stcs" data-id="${i}" class="flex-1 text-left"><div class="font-bold text-sm">${c.brand} · ${c.mask}</div><div class="text-xs mut">${esc(c.name||(S.acct?S.acct.name:'')).toUpperCase()} · ${c.exp}${S.cs===i?' · <span>Default</span>':''}</div></button><button data-a="stdel" data-id="${i}" class="text-xs mut">Remove</button></div>`).join('')}</div>
  <div class="card p-3 mt-2">${inp('cn','Card number','8600 1234 5678 9012')}<div class="grid grid-cols-2 gap-2">${inp('ch','Cardholder','AZIZ KARIMOV')}${inp('ce','Expiry','MM/YY')}</div><div class="text-xs mb-2" style="color:var(--occ)">${ui.stErr||'&nbsp;'}</div><button data-a="stadd" class="btn">Add card</button><div class="text-[11px] mut mt-2">Only the first 4 and last 4 digits are kept on this device.</div></div></div></div>`}
 new MutationObserver(()=>{if(ST.lang!=='en'&&!trn.q){trn.q=1;requestAnimationFrame(()=>{trn.q=0;trn(document.body)})}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+
+/* ---------- Vector Map (MapLibre GL JS + OpenFreeMap + OSRM) ---------- */
 const MS=[['Chorsu',41.3256,69.2359],['Mustaqillik Maydoni',41.3138,69.2832],['Oybek',41.3394,69.2810],['Paxtakor',41.3068,69.2645],['Mirzo Ulugbek',41.3314,69.3085]];
-let BM,BK={},RT=null,ME=null,TLOK=0;
+let BM=null,BK={},MM=[],ME_M=null,RT_GEO=null,ME=null,TLOK=0;
 const CEN=[41.3111,69.2797],hv=(a,b,c,d)=>{const r=x=>x*Math.PI/180;return 12742*Math.asin(Math.sqrt(Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2))};
+const mapStyleUrl=()=>isDarkTheme()?'https://tiles.openfreemap.org/styles/dark':'https://tiles.openfreemap.org/styles/positron';
 function getMe(cb){const dm=()=>{ME={la:CEN[0],lo:CEN[1],real:0};cb()};if(!navigator.geolocation)return dm();navigator.geolocation.getCurrentPosition(p=>{const a=p.coords.latitude,o=p.coords.longitude;if(hv(a,o,CEN[0],CEN[1])<60){ME={la:a,lo:o,real:1};cb()}else dm()},dm,{timeout:4000,maximumAge:60000})}
-function clearRoute(){if(RT&&BM)BM.removeLayer(RT);RT=null;ui.rt=null}
-function route(id){const l=L(id);ui.sel=id;clearRoute();getMe(async()=>{if(!BM)return;let pts,km,min,ap=0,os;try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${ME.lo},${ME.la};${l.lo},${l.la}?overview=full&geometries=geojson&steps=true`),j=await r.json(),q=j.routes[0];pts=q.geometry.coordinates.map(c=>[c[1],c[0]]);km=q.distance/1000;min=q.duration/60;os=q.legs[0].steps}catch(e){pts=[[ME.la,ME.lo],[l.la,l.lo]];km=hv(ME.la,ME.lo,l.la,l.lo)*1.3;min=km/30*60;ap=1}
- RT=LFL.layerGroup([LFL.polyline(pts,{color:'#2563EB',weight:6,opacity:.9}),LFL.circleMarker([ME.la,ME.lo],{radius:8,color:'#fff',weight:3,fillColor:'#2563EB',fillOpacity:1})]).addTo(BM);BM.fitBounds(pts,{paddingTopLeft:[40,70],paddingBottomRight:[40,330]});ui.rt={id,km,min,ap,steps:mkSteps(l,km,os)};bmUI()})}
+function ensureRouteLayer(){
+  if(!BM||!BM.getStyle())return;
+  if(!BM.getSource('uz-route')){
+    BM.addSource('uz-route',{type:'geojson',data:RT_GEO||{type:'FeatureCollection',features:[]}});
+    BM.addLayer({id:'uz-route-line',type:'line',source:'uz-route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#2563EB','line-width':6,'line-opacity':.92}});
+  }
+}
+function clearRoute(){
+  RT_GEO=null;ui.rt=null;
+  if(BM&&BM.getSource&&BM.getSource('uz-route')){
+    BM.getSource('uz-route').setData({type:'FeatureCollection',features:[]});
+  }
+}
+function syncUserMarker(){
+  if(!BM||!ME)return;
+  if(ME_M){ME_M.remove();ME_M=null}
+  const el=document.createElement('div');el.className='uz-me';
+  ME_M=new maplibregl.Marker({element:el}).setLngLat([ME.lo,ME.la]).addTo(BM);
+}
+function route(id){
+  const l=L(id);if(!l)return;
+  ui.sel=id;clearRoute();
+  getMe(async()=>{
+    if(!BM)return;
+    syncUserMarker();
+    let coords,km,min,ap=0,os;
+    try{
+      const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${ME.lo},${ME.la};${l.lo},${l.la}?overview=full&geometries=geojson&steps=true`);
+      const j=await r.json(),q=j.routes[0];
+      coords=q.geometry.coordinates;km=q.distance/1000;min=q.duration/60;os=q.legs[0].steps;
+    }catch(e){
+      coords=[[ME.lo,ME.la],[l.lo,l.la]];km=hv(ME.la,ME.lo,l.la,l.lo)*1.3;min=km/30*60;ap=1;
+    }
+    RT_GEO={type:'Feature',geometry:{type:'LineString',coordinates:coords}};
+    ensureRouteLayer();
+    if(BM.getSource('uz-route'))BM.getSource('uz-route').setData(RT_GEO);
+    const bounds=new maplibregl.LngLatBounds();
+    coords.forEach(c=>bounds.extend(c));
+    BM.fitBounds(bounds,{padding:{top:90,bottom:340,left:48,right:48},pitch:45});
+    ui.rt={id,km,min,ap,steps:mkSteps(l,km,os)};
+    bmUI();
+  });
+}
 const fc=()=>`<div class="flex items-center gap-1 p-1 rounded-full mb-3 w-max max-w-full" style="background:var(--card);border:1px solid var(--bd)"><span class="text-[11px] font-bold mut px-2 whitespace-nowrap">AI forecast</span>${['Now','+30 min','+60 min'].map((x,i)=>`<button data-a="ft" data-id="${i}" class="pill ${ui.t==i?'on':''}">${x}</button>`).join('')}</div>`;
-const bic=l=>LFL.divIcon({className:'',html:`<div style="width:38px;height:38px;border-radius:50%;background:${TC(l)};border:3px solid #fff;color:#fff;font-weight:800;display:grid;place-items:center;box-shadow:0 3px 10px #0006">${fr(l)}</div>`,iconSize:[38,38]});
-function openMap(){ui.bm=1;ui.sel=null;document.getElementById('bm').innerHTML=`<div class="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[45] flex flex-col" style="background:var(--bg);color:var(--fg)"><div class="flex items-center justify-between px-4 py-3"><button data-a="bmclose" class="flex items-center gap-1 font-semibold">${I('arrow-left')} Back</button><b>Tashkent</b><span class="w-14"></span></div><div class="relative flex-1"><div id="lf" class="absolute inset-0"></div><div id="bmui" class="absolute inset-0" style="z-index:1000;pointer-events:none"></div></div></div>`;
- try{BM=LFL.map('lf',{zoomControl:false,attributionControl:false}).setView([41.3111,69.2797],12);LFL.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19}).on('tileload',()=>{TLOK=1}).addTo(BM);setTimeout(()=>{if(BM&&!TLOK)toast('Map tiles are blocked here. Open the file in a browser.')},5000);
- MS.forEach(m=>LFL.marker([m[1],m[2]],{icon:LFL.divIcon({className:'',html:'<div style="width:22px;height:22px;border-radius:6px;background:#3B82F6;color:#fff;font:800 12px sans-serif;display:grid;place-items:center;border:2px solid #fff">M</div>',iconSize:[22,22]})}).addTo(BM).bindTooltip(m[0]));
- BK={};LOCS.forEach(l=>{BK[l.id]=LFL.marker([l.la,l.lo],{icon:bic(l)}).addTo(BM).on('click',()=>{if(ui.rt&&ui.rt.id!==l.id)clearRoute();ui.sel=l.id;bmUI()})});BM.on('click',()=>{ui.sel=null;bmUI()});setTimeout(()=>BM&&BM.invalidateSize(),50)}catch(e){}
- try{lucide.createIcons()}catch(x){};bmUI()}
-function closeMap(){RT=null;ui.rt=null;if(BM){try{BM.remove()}catch(e){}BM=null}BK={};ui.bm=0;document.getElementById('bm').innerHTML=''}
-const refBM=()=>LOCS.forEach(l=>BK[l.id]&&BK[l.id].setIcon(bic(l)));
+function makeTagEl(l){
+  const el=document.createElement('div');
+  el.className='uz-tag'+(ui.sel===l.id?' on':'');
+  el.style.background=TC(l);
+  el.textContent=`${Math.round(P(l)/1000)}k · ${fr(l)}`;
+  el.addEventListener('click',ev=>{
+    ev.stopPropagation();
+    if(ui.rt&&ui.rt.id!==l.id)clearRoute();
+    ui.sel=l.id;
+    BM&&BM.easeTo({center:[l.lo,l.la],pitch:42,duration:450});
+    refBM();bmUI();
+  });
+  return el;
+}
+function openMap(){
+  ui.bm=1;ui.sel=null;ui.rt=null;RT_GEO=null;
+  document.getElementById('bm').innerHTML=`<div class="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[45] flex flex-col" style="background:var(--bg);color:var(--fg)"><div class="flex items-center justify-between px-4 py-3 border-b" style="background:var(--card);border-color:var(--bd)"><button data-a="bmclose" class="flex items-center gap-1 font-semibold">${I('arrow-left')} Back</button><b>Tashkent 3D</b><button data-a="bmloc" class="pill" style="padding:4px 10px">◎ Me</button></div><div class="relative flex-1"><div id="lf" class="absolute inset-0"></div><div id="bmui" class="absolute inset-0" style="z-index:10;pointer-events:none"></div></div></div>`;
+  try{
+    if(!window.maplibregl)throw new Error('MapLibre GL failed to load');
+    BM=new maplibregl.Map({container:'lf',style:mapStyleUrl(),center:[CEN[1],CEN[0]],zoom:12.1,pitch:35,bearing:-12,attributionControl:false});
+    BM.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
+    BM.on('load',()=>{TLOK=1;ensureRouteLayer();syncUserMarker()});
+    BM.on('style.load',()=>{ensureRouteLayer();syncUserMarker()});
+    setTimeout(()=>{if(BM&&!TLOK)toast('Vector tiles taking longer than usual…')},5000);
+    MM=MS.map(m=>{const el=document.createElement('div');el.className='uz-metro';el.textContent='M';el.title=m[0];return new maplibregl.Marker({element:el}).setLngLat([m[2],m[1]]).addTo(BM)});
+    BK={};
+    LOCS.forEach(l=>{BK[l.id]=new maplibregl.Marker({element:makeTagEl(l)}).setLngLat([l.lo,l.la]).addTo(BM)});
+    BM.on('click',()=>{ui.sel=null;refBM();bmUI()});
+    getMe(()=>syncUserMarker());
+    setTimeout(()=>BM&&BM.resize(),60);
+  }catch(e){showErr(e)}
+  try{lucide.createIcons()}catch(x){};bmUI();
+}
+function closeMap(){
+  RT_GEO=null;ui.rt=null;
+  MM.forEach(m=>{try{m.remove()}catch(e){}});MM=[];
+  Object.values(BK).forEach(m=>{try{m.remove()}catch(e){}});BK={};
+  if(ME_M){try{ME_M.remove()}catch(e){}ME_M=null}
+  if(BM){try{BM.remove()}catch(e){}BM=null}
+  ui.bm=0;document.getElementById('bm').innerHTML='';
+}
+const refBM=()=>LOCS.forEach(l=>{
+  const m=BK[l.id];if(!m)return;
+  const el=m.getElement();
+  el.className='uz-tag'+(ui.sel===l.id?' on':'');
+  el.style.background=TC(l);
+  el.textContent=`${Math.round(P(l)/1000)}k · ${fr(l)}`;
+});
 const GT={tcm:['Entry B','Sayilgoh St'],mgc:['Entry A','Amir Temur Ave'],alay:['North Gate','Mirzo Ulugbek Ave'],chor:['Entry C','Ali Qodiriy St'],tas:['Departures Gate 2','Airport Rd'],meg:['Entry B','Yunusabad Ave'],sam:['West Gate','Navoi St'],nxt:['Entry A','Mirabad St'],sqr:['Gate 1','Amir Temur Ave'],rly:['Entry D','Turkiston St'],exp:['Gate 3','Mirzo Ulugbek Ave'],nav:['Entry A','Navoi St']};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const frAt=(l,x)=>{const o=ui.t;ui.t=x;const v=fr(l);ui.t=o;return v};
 function mkSteps(l,km,os){const g=GT[l.id],a=[];
  if(os&&os.length>2){const dep=os[0],mid=os.slice(1,-1).filter(s=>s.name).sort((x,y)=>y.distance-x.distance)[0];a.push({t:'Start on '+esc(dep.name||'the road'),d:dep.distance/1000});
@@ -337,17 +435,17 @@ function mkSteps(l,km,os){const g=GT[l.id],a=[];
  const rest=Math.max(.1,km-a.reduce((s,x)=>s+x.d,0));
  a.push({t:`Turn right on ${g[1]} towards <b style="color:var(--free)">${g[0]}</b>`,d:rest,gate:1});
  a.push({t:`Arrive at <b style="color:var(--free)">${g[0]} · ${g[1]}</b> · scan QR at barrier`,gate:1});return a}
-function rm(l){const r=ui.rt,g=GT[l.id],eta=new Date(Date.now()+r.min*60000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),ff=frAt(l,r.min<15?0:r.min<45?1:2),f=ME?ME.la+','+ME.lo:'',d=l.la+','+l.lo,ls=r.steps.length-1;
- return `<div class="rounded-2xl p-3 mt-3" style="background:var(--bg)"><div class="flex justify-between items-center"><div><div class="text-xl font-extrabold leading-none">${Math.round(r.min)} min <span class="text-sm mut font-bold">· ${r.km.toFixed(1)} km</span></div><div class="text-[11px] mut mt-1">${r.ap?'Approximate route':'Live route'} from ${ME&&ME.real?'your location':'city center'} · arrive ~${eta}</div></div><button data-a="rmt" class="pill">${ui.rm===0?'Show steps':'Hide steps'}</button></div>
+function rm(l){const r=ui.rt,g=GT[l.id],eta=new Date(Date.now()+r.min*60000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),ff=frAt(l,r.min<15?0:r.min<45?1:2),ls=r.steps.length-1;
+ return `<div class="rounded-2xl p-3 mt-3" style="background:var(--bg)"><div class="flex justify-between items-center"><div><div class="text-xl font-extrabold leading-none">${Math.round(r.min)} min <span class="text-sm mut font-bold">· ${r.km.toFixed(1)} km</span></div><div class="text-[11px] mut mt-1">${r.ap?'Approximate route':'Live OSRM route'} from ${ME&&ME.real?'your location':'city center'} · arrive ~${eta}</div></div><button data-a="rmt" class="pill">${ui.rm===0?'Show steps':'Hide steps'}</button></div>
 <div class="mt-2 rounded-xl px-3 py-2 flex items-center gap-2 text-sm font-bold" style="background:var(--ink);color:var(--inkfg)">${I('log-in')} ${g[0]} · ${g[1]}</div>
 ${ui.rm===0?'':`<ol class="mt-2 space-y-2 overflow-y-auto" style="max-height:150px">${r.steps.map((s,i)=>`<li class="flex gap-2 text-sm"><span class="w-5 h-5 shrink-0 rounded-full grid place-items-center text-[11px] font-extrabold" style="background:${i===ls?'var(--free)':'var(--ink)'};color:${i===ls?'#fff':'var(--inkfg)'}">${i+1}</span><span>${s.t}${s.d!=null?` <span class="mut">(${s.d.toFixed(1)} km)</span>`:''}</span></li>`).join('')}</ol>`}
 <div class="text-[11px] mut mt-2">~${ff} bays expected free on arrival</div></div>
-<div class="grid grid-cols-3 gap-2 mt-2"><a href="https://yandex.com/maps/?rtext=${f}~${d}&rtt=auto" target="_blank" rel="noopener" class="btn ghost" style="padding:12px;font-size:13px">Yandex</a><a href="https://www.google.com/maps/dir/?api=1&origin=${f}&destination=${d}&travelmode=driving" target="_blank" rel="noopener" class="btn ghost" style="padding:12px;font-size:13px">Google</a><button data-a="bmgo" data-id="${l.id}" class="btn" style="padding:12px;font-size:13px">Book bay</button></div>`}
+<div class="grid grid-cols-2 gap-2 mt-2"><button data-a="rtclear" class="btn ghost" style="padding:12px;font-size:13px">Clear route</button><button data-a="bmgo" data-id="${l.id}" class="btn" style="padding:12px;font-size:13px">Book bay</button></div>`}
 function bmUI(){const e=document.getElementById('bmui');if(!e)return;const l=ui.sel&&L(ui.sel),T=['Low','Medium','Peak'];
  e.innerHTML=`<div style="pointer-events:auto;position:absolute;top:10px;left:50%;transform:translateX(-50%)">${fc()}</div>`+(l?`<div class="card p-4 absolute left-3 right-3 bottom-3 overflow-y-auto" style="pointer-events:auto;max-height:72%"><div class="flex justify-between items-start"><div><b class="text-base">${l.name}</b><div class="text-xs mut">${Math.round(ld(l))}% full · ${fr(l)} bays free · ${T[TR(l)]} load</div></div><div class="font-extrabold" style="color:${TC(l)}">${fmt(P(l))}/hr</div></div>${ui.rt&&ui.rt.id===l.id?rm(l):`<div class="grid grid-cols-2 gap-2 mt-3"><button data-a="route" data-id="${l.id}" class="btn ghost">Route</button><button data-a="bmgo" data-id="${l.id}" class="btn">Choose a bay</button></div>`}</div>`:'')}
 function anpr(){const s=ui.scan,c=s&&s.ok?'free':'occ';return `<div class="card p-3 mb-3"><div class="font-bold text-sm mb-2">ANPR camera</div><div class="rounded-xl h-24 grid place-items-center mb-2" style="background:#0a0f1c">${s?plateTag(s.plate):'<span class="mut text-xs">Waiting for vehicle…</span>'}</div>${s&&!s.busy?`<div class="rounded-xl p-2 text-sm font-bold mb-2" style="background:color-mix(in srgb,var(--${c}) 15%,var(--card));color:var(--${c})">${s.ok?'✓ Valid booking · Bay '+s.bay+' · barrier opens':'✕ No booking · fine '+fmt(440000)+' issued'}</div>`:s?'<div class="text-xs mut mb-2">Scanning…</div>':''}<input data-k="scanp" value="${ui.f.scanp||''}" placeholder="01 A 777 AA" class="inp mb-2"><div class="flex gap-2 overflow-x-auto"><button data-a="scan" class="pill on">Scan typed plate</button><button data-a="scanb" class="pill">Scan booked car</button><button data-a="scanr" class="pill">Random car</button></div>${S.fines.slice(0,4).map(f=>`<div class="flex justify-between text-xs mut mt-2"><span>${f.plate}</span><span>${f.at} · ${fmt(440000)}</span></div>`).join('')}</div>`}
 function doScan(p){p=(p||'').trim().toUpperCase();if(!p)return;ui.scan={plate:p,busy:1};render();setTimeout(()=>{const b=S.booking,ok=b&&b.plate.replace(/\s/g,'').toUpperCase()===p.replace(/\s/g,'');ui.scan={plate:p,ok:!!ok,bay:ok?b.spot:''};if(!ok)S.fines.unshift({plate:p,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})});save();if(typeof sbLogAnpr==='function')sbLogAnpr(ui.opLoc,p,ok?'ALLOWED':'DENIED');render()},700)}
-const BR={Payme:['#10C4B8','#06707A'],Click:['#2196F3','#0B3C8C'],'Uzum Bank':['#8B5CF6','#4C1D95']},CARD='9860176619784802',CARDNO={Payme:'9860 1766 •••• 4802',Click:'9860 1766 •••• 4802','Uzum Bank':'9860 1766 •••• 4802'};
+const BR={Payme:['#10C4B8','#06707A'],Click:['#2196F3','#0B3C8C'],'Uzum Bank':['#8B5CF6','#4C1D95']};
 function openPA(){paUI();setTimeout(()=>{if(ui.pa&&ui.pa.step==='redir'){ui.pa.step='main';paUI();startType()}},900)}
 function payDone(){const s=ui.sheet,l=L(ui.loc);if(!s)return;const tot=price(l,s.d,s.mt);if(S.spots[l.id][s.spot]!=='f'){ui.sheet=null;toast('Bay just taken. Pick another');return}const c=S.cars[s.car];S.spots[l.id][s.spot]='b';S.revenue+=tot;S.booking={id:Math.random().toString(36).slice(2,8).toUpperCase(),loc:l.id,spot:s.spot,d:s.d,plate:c.plate,model:c.model,pm:s.pm,price:tot,end:Date.now()+s.d*3600000,status:'reserved',rate:P(l),mt:s.mt};save();if(typeof sbSetSpot==='function')sbSetSpot(l.id,s.spot,'b');if(typeof sbSaveBooking==='function')sbSaveBooking(S.booking);ui.sheet=null;ui.loc=null;ui.tab='pass';ui.mode='driver'}
 let PT;const cc=()=>S.cards[S.cs]||S.cards[0],tsOf=()=>{const c=cc();return c.full?c.full.replace(/(\d{4})(?=\d)/g,'$1 '):c.mask},fmtCard=n=>{const s=tsOf();return s.slice(0,n)+(n<s.length?'|':'')};
@@ -371,14 +469,60 @@ const DEMO_CARS=[{plate:'01 A 777 AA',model:'BYD Song Plus'},{plate:'10 B 456 CA
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k==='cn'||k==='ce'){const d=dg(e.target.value);ui.f[k]=k==='cn'?d.slice(0,16).replace(/(\d{4})(?=\d)/g,'$1 '):d.slice(0,4).replace(/(\d{2})(?=\d)/,'$1/');e.target.value=ui.f[k];ui.stErr='';return}if(k){ui.f[k]=/plate|scanp|^ch$/.test(k)?e.target.value.toUpperCase():e.target.value;if(/plate|scanp|^ch$/.test(k))e.target.value=ui.f[k];ui.err=''}});
 function showErr(x){let e=document.getElementById('err');if(!e){e=document.createElement('div');e.id='err';e.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#B91C1C;color:#fff;padding:8px 10px;border-radius:10px;font:12px monospace';document.body.appendChild(e)}e.textContent='Error: '+((x&&x.message)||x)}
 window.addEventListener('error',ev=>showErr(ev.error||ev.message));
+window.addEventListener('unhandledrejection',ev=>showErr(ev.reason||'Unhandled promise rejection'));
 document.addEventListener('click',e=>{try{H0(e)}catch(x){showErr(x)}});
 function H0(e){const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id,f=ui.f;if((a==='close'||a==='stx')&&e.target!==t)return;
  if(a==='atab'){ui.at=id;ui.err=''}
  else if(a==='astep'){ui.step='form';ui.err=''}
  else if(a==='demo'){S.acct={name:'Aziz Karimov',phone:'+998 90 123 45 67'};S.cars=DEMO_CARS.map(c=>({...c}));S.car=0;S.session=true;ui.tab='explore';save()}
- else if(a==='send'){if(ui.at==='up'){if(!(f.name||'').trim()||dg(f.phone).length<9||!(f.plate||'').trim()||!(f.model||'').trim()){ui.err='Fill in every field, including a full phone number.';render();return}ui.pend={name:f.name.trim(),phone:f.phone,plate:f.plate.trim(),model:f.model.trim()}}
-  else{if(!S.acct||dg(f.phone)!==dg(S.acct.phone)){ui.err='No account for this number. Create one or use Demo User.';render();return}ui.pend=S.acct}ui.step='otp';ui.err=''}
- else if(a==='verify'){if(document.getElementById('otp').value!=='7777'){ui.err='Wrong code. Use 7777.';render();return}const p=ui.pend;if(ui.at==='up'){S.acct={name:p.name,phone:p.phone};S.cars=[{plate:p.plate,model:p.model}];S.car=0;S.wallet=250000}S.session=true;ui.step='form';ui.tab='explore';ui.f={};save()}
+ else if(a==='send'){
+  if(ui.busyAuth)return;
+  if(ui.at==='up'){
+    if(!(f.name||'').trim()||dg(f.phone).length<9||!(f.plate||'').trim()||!(f.model||'').trim()){ui.err='Fill in every field, including a full phone number.';render();return}
+  }else{
+    if(dg(f.phone).length<9){ui.err='Fill in every field, including a full phone number.';render();return}
+  }
+  ui.busyAuth=true;ui.err='';render();
+  const payload={mode:ui.at,phone:f.phone,name:(f.name||'').trim(),plate:(f.plate||'').trim(),model:(f.model||'').trim()};
+  apiRequestOtp(payload).then(data=>{
+    ui.pend={...payload,tgUrl:data.tgUrl||''};
+    ui.step='otp';
+    ui.busyAuth=false;
+    if(data.needTgLink)toast('Open Telegram bot to get your code');
+    else toast('Code sent to Telegram');
+    render();
+  }).catch(err=>{
+    ui.busyAuth=false;
+    ui.err=err.message||'Failed to send code';
+    render();
+  });
+  return;
+ }
+ else if(a==='verify'){
+  if(ui.busyAuth)return;
+  const code=(document.getElementById('otp')?.value||'').trim();
+  if(!code){ui.err='Enter OTP code';render();return}
+  ui.busyAuth=true;ui.err='';render();
+  apiVerifyOtp({phone:ui.pend.phone,code}).then(data=>{
+    if(data.token)localStorage.setItem(AUTH_TOKEN_KEY,data.token);
+    if(data.profile){
+      S.acct={name:data.profile.full_name||ui.pend.name||'User',phone:data.profile.phone||ui.pend.phone};
+      if(data.profile.wallet_uzs!=null)S.wallet=data.profile.wallet_uzs;
+    }else{
+      S.acct={name:ui.pend.name||'User',phone:ui.pend.phone};
+    }
+    if(Array.isArray(data.vehicles)&&data.vehicles.length){
+      S.cars=data.vehicles.map(v=>({plate:v.plate,model:v.model}));
+      S.car=0;
+    }
+    S.session=true;ui.step='form';ui.tab='explore';ui.f={};ui.busyAuth=false;save();render();
+  }).catch(err=>{
+    ui.busyAuth=false;
+    ui.err=err.message||'Invalid code';
+    render();
+  });
+  return;
+ }
  else if(a==='mode'){ui.mode=id;ui.sheet=null}
  else if(a==='tab'){ui.tab=id;ui.loc=null;ui.err='';ui.addCar=false}
  else if(a==='flt')ui.filter=id;
@@ -390,6 +534,8 @@ function H0(e){const t=e.target.closest('[data-a]');if(!t)return;const a=t.datas
  else if(a==='mt')ui.sheet.mt=!ui.sheet.mt;
  else if(a==='ft')ui.t=+id;
  else if(a==='rmt'){ui.rm=ui.rm===0?1:0;bmUI();return}
+ else if(a==='rtclear'){clearRoute();bmUI();return}
+ else if(a==='bmloc'){getMe(()=>{syncUserMarker();if(BM&&ME)BM.flyTo({center:[ME.lo,ME.la],zoom:14.5,pitch:40});toast('Location updated')});return}
  else if(a==='route'){if(!ui.bm)openMap();route(id);return}
  else if(a==='bigmap')openMap();
  else if(a==='bmclose'||a==='bmgo'){closeMap();if(a==='bmgo'){ui.loc=id;ui.tab='explore'}}
@@ -425,7 +571,7 @@ function H0(e){const t=e.target.closest('[data-a]');if(!t)return;const a=t.datas
  else if(a==='addcar')ui.addCar=!ui.addCar;
  else if(a==='savecar'){if(!(f.plate2||'').trim()||!(f.model2||'').trim()){ui.err='Enter plate and model.';render();return}S.cars.push({plate:f.plate2.trim(),model:f.model2.trim()});S.car=S.cars.length-1;f.plate2=f.model2='';ui.addCar=false;ui.err='';save();toast('Vehicle added')}
  else if(a==='car'){S.car=+id;save()}
- else if(a==='logout'){S.session=false;ui.mode='driver';ui.at='in';save()}
+ else if(a==='logout'){S.session=false;localStorage.removeItem(AUTH_TOKEN_KEY);ui.mode='driver';ui.at='in';save()}
  else if(a==='reset'){S=def();ui={...ui,loc:null,sheet:null,f:{},step:'form',at:'in',mode:'driver',tab:'explore'};save();toast('Demo data reset')}
  else if(a==='oploc')ui.opLoc=id;
  else if(a==='tog'){const m=S.spots[ui.opLoc];if(m[id]==='b'){toast('Bay '+id+' is reserved by a driver');return}m[id]=m[id]==='f'?'o':'f';save();if(typeof sbSetSpot==='function')sbSetSpot(ui.opLoc,id,m[id])}
@@ -462,15 +608,17 @@ async function sbSeedSpotsIfEmpty() {
   });
 }
 
-async function sbPullSpots() {
+async function sbPullSpots(forceRender = false) {
   if (!SB_URL.startsWith('http')) return;
   const res = await fetch(`${SB_URL}/rest/v1/spots?select=lot_id,bay_id,status`, { headers: sbHeaders });
+  if (!res.ok) return;
   const rows = await res.json();
   if (!Array.isArray(rows) || !rows.length) return;
   for (const r of rows) {
     if (S.spots[r.lot_id]) S.spots[r.lot_id][r.bay_id] = r.status;
   }
-  render();
+  save();
+  if (forceRender && !ui.sheet && !ui.pa && !ui.st) render();
 }
 
 async function sbSetSpot(lot_id, bay_id, status) {
@@ -507,8 +655,7 @@ async function sbLogAnpr(lot_id, plate, decision) {
 (async () => {
   try {
     await sbSeedSpotsIfEmpty();
-    await sbPullSpots();
-    setInterval(sbPullSpots, 4000);
+    await sbPullSpots(false);
   } catch (e) {
     console.warn('Supabase sync skipped:', e);
   }
