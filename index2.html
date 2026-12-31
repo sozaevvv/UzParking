@@ -191,7 +191,13 @@ function render(){const a=document.getElementById('app');
 function tick(){const e=document.getElementById('tmr');if(!e||!S.booking)return;const s=Math.floor((S.booking.end-Date.now())/1000);if(s<0){e.textContent='Time expired';e.style.fontSize='24px';return}const z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(s/3600))}:${z(Math.floor(s%3600/60))}:${z(s%60)}`}
 setInterval(tick,1000);
 
-const DICT={};`Park smarter|Паркуйтесь умнее|Aqlliroq to‘xtang
+const DICT = {};
+`Park smarter|Паркуйтесь умнее|Aqlliroq to‘xtang
+...
+`.trim().split('\n').forEach(l => {
+  const a = l.split('|');
+  DICT[a[0]] = [a[1], a[2]];
+});
 across Tashkent.|по всему Ташкенту.|butun Toshkent bo‘ylab.
 Reserve a bay, pay with Payme or Click, and drive straight in.|Забронируйте место, оплатите через Payme или Click и заезжайте.|Joy band qiling, Payme yoki Click orqali to‘lang va kiring.
 Sign In|Вход|Kirish
